@@ -76,7 +76,7 @@ const fmt=n=>'€ '+Number(n||0).toLocaleString('id-ID',{minimumFractionDigits:2
 const idr=n=>'Rp '+Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:0});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* Isi dengan URL web app Apps Script (berakhiran /exec) bila file ini di-hosting di luar Apps Script. Kosongkan jika dibuka via Apps Script. */
-const API_URL='/exec';
+const API_URL=/exec;
 const IN_GAS=!!(window.google&&google.script&&google.script.run);
 async function http(fn,a){
   if(!API_URL)throw new Error('API_URL belum diisi di Index.html.');
