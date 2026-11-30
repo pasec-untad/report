@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html><head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--ink:#1d2733;--mut:#6b7785;--line:#e3e8ee;--pri:#0b5cab;--ok:#1b8a4b;--warn:#d98b00;--bad:#c53030}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--pri);color:#fff;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+header h1{font-size:17px;margin:0}header small{opacity:.85}
+nav{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line);background:#fff}
+nav button{border:0;background:none;padding:9px 14px;cursor:pointer;font:inherit;color:var(--mut);border-bottom:3px solid transparent}
+nav button.on{color:var(--pri);border-color:var(--pri);font-weight:600}
+main{padding:16px 20px;max-width:1200px;margin:auto}section{display:none}section.on{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:18px;margin-top:2px}.mut{color:var(--mut);font-size:12px}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f0f3f7;font-size:12px;color:var(--mut)}td.n,th.n{text-align:right;white-space:nowrap}
+tr.wp{cursor:pointer}tr.wp:hover{background:#f7fafd}tr.sub td{background:#fafbfd;font-size:13px}
+.bar{height:9px;background:#e8edf3;border-radius:5px;overflow:hidden;display:flex;min-width:110px}
+.bar i{display:block;height:100%}.a{background:var(--ok)}.p{background:#9bc4ec}.bar.warn .a{background:var(--warn)}.bar.bad .a{background:var(--bad)}
+.badge{padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.Diajukan{background:#e6f0fb;color:var(--pri)}.Disetujui{background:#e2f4ea;color:var(--ok)}.Ditolak{background:#fbe5e5;color:var(--bad)}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}label span{font-weight:400}
+input,select,textarea,button.btn{font:inherit;padding:8px;border:1px solid #c9d2dc;border-radius:7px;background:#fff}
+.full{grid-column:1/-1}button.btn{background:var(--pri);color:#fff;border:0;cursor:pointer;font-weight:600}button.btn:disabled{opacity:.5}
+button.sm{padding:4px 9px;font-size:12px;border-radius:6px;border:0;color:#fff;cursor:pointer}.ok{background:var(--ok)}.no{background:var(--bad)}
+.filters{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}#toast{position:fixed;right:16px;bottom:16px;max-width:420px;padding:10px 14px;border-radius:8px;color:#fff;display:none;z-index:9}
+#toast.ok{background:var(--ok)}#toast.bad{background:var(--bad)}#toast.mut{background:#445}.err{color:var(--bad);padding:24px;font-size:15px}
+.over>td{background:#fdecec}.flag{background:var(--bad);color:#fff;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:700}.warnline{color:var(--bad);font-weight:600}
+.note{width:130px;font-size:12px;padding:4px}a{color:var(--pri)}
+</style></head><body>
+<header><h1>PASEC · Universitas Tadulako – Monitoring Anggaran</h1><span><small id="who"></small> <button class="sm no" id="out" style="display:none">Keluar</button></span></header>
+<div id="login" style="display:none;max-width:380px;margin:60px auto;padding:0 16px"><div class="card" style="display:flex;flex-direction:column;gap:12px">
+ <h2 style="margin:0">Masuk</h2><span class="mut">Monitoring Anggaran PASEC – UNTAD</span>
+ <div id="gbtn" style="min-height:44px"></div><span class="mut" id="gnote">Pilih akun Google yang didaftarkan admin.</span>
+</div></div>
+<div id="app" style="display:none"><nav><button data-t="dash" class="on">Dashboard</button><button data-t="input">Input Transaksi</button><button data-t="trx">Daftar Transaksi</button><button data-t="users" id="nav-users">Pengguna</button></nav>
+<main>
+<section id="t-dash" class="on"><div class="kpis" id="kpis"></div>
+ <div class="tw"><table><thead><tr><th>WP</th><th class="n">Budget (direct+7%)</th><th class="n">Realisasi</th><th class="n">Pending</th><th class="n">Sisa saldo</th><th>Penggunaan</th></tr></thead><tbody id="wpbody"></tbody></table></div>
+ <p class="mut">Klik baris WP untuk melihat rincian per item. Realisasi = transaksi berstatus Disetujui (+ indirect 7% otomatis). Pending = status Diajukan. Kontribusi EU maks 90% dari total budget; 10% sisanya ditanggung pendanaan sendiri.</p></section>
+
+<section id="t-input"><form id="frm" autocomplete="off">
+ <label>Tanggal transaksi<input type="date" id="f-date" required></label>
+ <label>Work Package<select id="f-wp" required></select></label>
+ <label>Task<select id="f-task" required></select></label>
+ <label>Item budget<select id="f-line" required></select></label>
+ <label class="full">Deskripsi kegiatan / pengeluaran<textarea id="f-desc" rows="2" required></textarea></label>
+ <label>Vendor / Penerima<input id="f-vendor" required></label>
+ <label>No. bukti (kuitansi/invoice/SPJ)<input id="f-doc" required></label>
+ <label>Mata uang input<select id="f-cur"></select></label>
+ <label>Jumlah (sesuai mata uang input)<input type="number" id="f-amt" min="0" step="0.01" required></label>
+ <label>Kurs (Rp per 1 EUR)<input type="number" id="f-rate" min="0" step="0.01" required></label>
+ <label>Nilai EUR | IDR<b id="f-eur" style="padding:8px 0;font-size:15px">–</b></label>
+ <div class="full warnline" id="f-warn"></div>
+ <label><span id="unit-lbl">Unit terpakai (opsional)</span><input type="number" id="f-units" min="0" step="0.01"></label>
+ <label class="full">Lampiran bukti (PDF/JPG/PNG, wajib)<input type="file" id="f-files" multiple accept=".pdf,.jpg,.jpeg,.png" required><span id="lim"></span></label>
+ <button class="btn full" id="btn">Simpan &amp; Ajukan</button></form></section>
+
+<section id="t-trx"><div class="filters"><select id="q-wp"><option value="">Semua WP</option></select>
+ <select id="q-st"><option value="">Semua status</option><option>Diajukan</option><option>Disetujui</option><option>Ditolak</option></select>
+ <select id="q-task"><option value="">Semua Task</option></select></div>
+ <div class="tw"><table><thead><tr><th>ID / Tanggal</th><th>WP · Item</th><th>Uraian</th><th class="n">Jumlah</th><th>Bukti</th><th>Status</th><th id="th-act">Aksi</th></tr></thead><tbody id="trxbody"></tbody></table></div></section>
+<section id="t-users"><form id="uf" style="margin-bottom:12px">
+ <label>Email Google<input id="u-un" type="email" required></label><label>Nama<input id="u-nm"></label>
+ <label>Role<select id="u-rl"><option>PENGINPUT</option><option>ADMIN</option><option>VIEWER</option></select></label>
+ <label>Status<select id="u-ac"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></label>
+ <button class="btn" style="align-self:end">Simpan pengguna</button></form>
+ <div class="tw"><table><thead><tr><th>Username</th><th>Nama</th><th>Role</th><th>Status</th></tr></thead><tbody id="ubody"></tbody></table></div>
+ <p class="mut">Klik baris untuk mengubah pengguna. Pengguna masuk dengan akun Google yang emailnya terdaftar di sini.</p></section>
+</main></div><div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s);
+const fmt=n=>'€ '+Number(n||0).toLocaleString('id-ID',{minimumFractionDigits:2,maximumFractionDigits:2});
+const idr=n=>'Rp '+Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:0});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* Isi dengan URL web app Apps Script (berakhiran /exec) bila file ini di-hosting di luar Apps Script. Kosongkan jika dibuka via Apps Script. */
+const API_URL='';
+const IN_GAS=!!(window.google&&google.script&&google.script.run);
+async function http(fn,a){
+  if(!API_URL)throw new Error('API_URL belum diisi di Index.html.');
+  const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({fn,args:a}),credentials:'omit',redirect:'follow'});
+  let j;try{j=await r.json()}catch(e){throw new Error('Server tidak merespons dengan benar. Periksa API_URL dan deployment.')}
+  if(!j.ok)throw new Error(j.error);return j.data;
+}
+const run=(fn,...a)=>IN_GAS?new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[fn](...a)):http(fn,a);
+let D=null,openWP=null,formReady=false,TOKEN=null;
+const ST={get:()=>{try{return sessionStorage.getItem('tk')}catch(e){return null}},set:v=>{try{v?sessionStorage.setItem('tk',v):sessionStorage.removeItem('tk')}catch(e){}}};
+const api=(fn,...a)=>run(fn,TOKEN,...a);
+function fail(e){const m=(e&&e.message)||String(e);if(m.indexOf('SESI_HABIS')>=0){ST.set(null);location.reload()}else toast(m,'bad')}
+
+function toast(m,c){const t=$('#toast');t.className=c;t.textContent=m;t.style.display='block';clearTimeout(t._h);if(c!=='mut')t._h=setTimeout(()=>t.style.display='none',9000)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));b.classList.add('on');$('#t-'+b.dataset.t).classList.add('on');if(b.dataset.t==='trx')loadTrx();if(b.dataset.t==='users')loadUsers()});
+
+async function load(){
+  try{D=await api('getBootstrap');
+    $('#who').textContent=D.user.name+' · '+D.user.role;
+    renderDash();if(!formReady)initForm();
+  }catch(e){fail(e)}
+}
+function showApp(){$('#login').style.display='none';$('#app').style.display='block';$('#out').style.display=''}
+$('#out').onclick=async()=>{try{await api('logout')}catch(e){}try{google.accounts.id.disableAutoSelect()}catch(e){}ST.set(null);location.reload()};
+async function loadUsers(){try{const u=await api('listUsers');
+  $('#ubody').innerHTML=u.map(x=>`<tr style="cursor:pointer" data-u="${esc(x.email)}" data-n="${esc(x.name)}" data-r="${x.role}" data-a="${x.active?1:0}"><td>${esc(x.email)}</td><td>${esc(x.name)}</td><td>${x.role}</td><td>${x.active?'Aktif':'Nonaktif'}</td></tr>`).join('')}catch(e){fail(e)}}
+$('#ubody').onclick=ev=>{const r=ev.target.closest('tr');if(!r)return;$('#u-un').value=r.dataset.u;$('#u-nm').value=r.dataset.n;$('#u-rl').value=r.dataset.r;$('#u-ac').value=r.dataset.a};
+$('#uf').onsubmit=async ev=>{ev.preventDefault();try{await api('saveUser',{email:$('#u-un').value,name:$('#u-nm').value,role:$('#u-rl').value,active:$('#u-ac').value==='1'});
+  toast('Pengguna tersimpan.','ok');$('#uf').reset();loadUsers()}catch(e){fail(e)}};
+$('#trxbody').onclick=async ev=>{const a=ev.target.closest('a.ev');if(!a)return;ev.preventDefault();toast('Mengambil bukti…','mut');
+  try{const f=await api('getEvidence',a.dataset.u),bin=atob(f.data),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([u8],{type:f.type}));l.download=f.name;document.body.appendChild(l);l.click();l.remove();toast('Bukti diunduh: '+f.name,'ok')}catch(e){fail(e)}};
+function pctBar(a,p,b){const A=b?a/b*100:0,P=b?p/b*100:0,c=(A+P)>100?'bad':(A+P)>=90?'warn':'';
+  return `<div class="bar ${c}" title="${(A+P).toFixed(1)}%"><i class="a" style="width:${Math.min(A,100)}%"></i><i class="p" style="width:${Math.max(0,Math.min(P,100-A))}%"></i></div><span class="mut">${(A+P).toFixed(1)}%</span>`}
+
+const two=(e,i)=>`${fmt(e)}<br><span class="mut">${idr(i)}</span>`;
+function taskTable(wp){
+  const T=D.tasks.filter(t=>t.wp===wp),W=D.summary.find(x=>x.wp===wp),al=T.reduce((a,t)=>a+(t.alloc||0),0),any=T.some(t=>t.alloc!=null);
+  const rows=T.map(t=>{const bal=t.alloc==null?null:t.alloc-t.approved-t.pending,ov=bal!=null&&bal<-0.005;
+    return `<tr class="${ov?'over':''}"><td><b>${esc(t.code)}</b> ${ov?'<span class="flag">⚠ LEBIH</span>':''}<br><span class="mut">${esc(t.name)}</span></td><td>${t.role==='L'?'Leader':t.role==='M'?'Anggota':'<span class="mut">–</span>'}</td><td class="n">${t.alloc==null?'<span class="mut">belum diisi</span>':fmt(t.alloc)}</td><td class="n">${two(t.approved,t.approvedIdr)}</td><td class="n">${two(t.pending,t.pendingIdr)}</td><td class="n" style="${ov?'color:var(--bad);font-weight:700':''}">${bal==null?'–':fmt(bal)}</td><td>${t.alloc?pctBar(t.approved,t.pending,t.alloc):''}</td></tr>`}).join('');
+  const un=any&&W?W.budget-al:0;
+  return `<h4 style="margin:6px 0">Rincian per Task (direct cost)</h4><table style="min-width:680px"><thead><tr><th>Task</th><th>UNTAD</th><th class="n">Alokasi</th><th class="n">Realisasi</th><th class="n">Pending</th><th class="n">Sisa</th><th>%</th></tr></thead><tbody>${rows}</tbody></table>`+
+   (any&&W?`<p class="${un<-0.005?'warnline':'mut'}">Total alokasi task ${fmt(al)} dari budget direct ${wp} ${fmt(W.budget)} → ${un<-0.005?'⚠ melebihi budget WP '+fmt(-un):'belum dialokasikan '+fmt(un)}</p>`:'<p class="mut">Alokasi per task belum diisi (sheet "Task", kolom E). Tanpa alokasi, task hanya menampilkan realisasi.</p>')+'<h4 style="margin:10px 0 6px">Rincian per Item Budget</h4>';
+}
+function renderDash(){
+  const S=D.summary,s=k=>S.reduce((a,w)=>a+(w[k]||0),0),over=S.filter(w=>w.balanceTotal<-0.005),tover=D.tasks.filter(t=>t.alloc!=null&&t.alloc-t.approved-t.pending<-0.005);
+  const K=[['Total budget',fmt(s('totalBudget'))],['Realisasi (disetujui)',fmt(s('realizedTotal')),idr(s('realizedIdr'))],['Pending (diajukan)',fmt(s('pendingTotal')),idr(s('pendingIdr'))],['Sisa saldo',fmt(s('balanceTotal'))],['Kontribusi EU maks',fmt(s('euMax'))]];
+  $('#kpis').innerHTML=K.map(k=>`<div class="card kpi"><span class="mut">${k[0]}</span><b>${k[1]}</b>${k[2]?`<span class="mut">${k[2]}</span>`:''}</div>`).join('')+
+    (over.length?`<div class="card kpi" style="border-color:var(--bad);background:#fdecec"><span class="warnline">⚠ WP melebihi budget</span><b style="color:var(--bad)">${over.map(w=>w.wp).join(', ')}</b></div>`:'')+(tover.length?`<div class="card kpi" style="border-color:var(--bad);background:#fdecec"><span class="warnline">⚠ Task melebihi alokasi</span><b style="color:var(--bad)">${tover.map(t=>t.code).join(', ')}</b></div>`:'');
+  const two=(e,i)=>`${fmt(e)}<br><span class="mut">${idr(i)}</span>`;
+  $('#wpbody').innerHTML=S.map(w=>{const ov=w.balanceTotal<-0.005;
+    let h=`<tr class="wp${ov?' over':''}" data-wp="${w.wp}"><td><b>${w.wp}</b> ${ov?'<span class="flag">⚠ KELEBIHAN</span>':''}<br><span class="mut">${esc(w.name)}</span></td><td class="n">${fmt(w.totalBudget)}</td><td class="n">${two(w.realizedTotal,w.realizedIdr)}</td><td class="n">${two(w.pendingTotal,w.pendingIdr)}</td><td class="n" style="${ov?'color:var(--bad);font-weight:700':''}">${fmt(w.balanceTotal)}</td><td>${pctBar(w.approved,w.pending,w.budget)}</td></tr>`;
+    if(openWP===w.wp){h+=`<tr class="sub"><td colspan="6">${taskTable(w.wp)}<table style="min-width:680px"><thead><tr><th>Kategori</th><th>Item</th><th class="n">Budget</th><th class="n">Unit (pakai/budget)</th><th class="n">Realisasi</th><th class="n">Pending</th><th class="n">Sisa</th><th>%</th></tr></thead><tbody>`+
+      D.lines.filter(l=>l.wp===w.wp).map(l=>{const lo=l.balance<-0.005;return `<tr class="${lo?'over':''}"><td>${esc(l.cat)}</td><td>${esc(l.item)} ${lo?'<span class="flag">⚠ LEBIH</span>':''}</td><td class="n">${fmt(l.budget)}</td><td class="n">${l.usedUnits} / ${l.units} ${esc(l.unit)}</td><td class="n">${two(l.approved,l.approvedIdr)}</td><td class="n">${two(l.pending,l.pendingIdr)}</td><td class="n" style="${lo?'color:var(--bad);font-weight:700':''}">${fmt(l.balance)}</td><td>${pctBar(l.approved,l.pending,l.budget)}</td></tr>`}).join('')+
+      `</tbody></table><p class="mut">Rincian di atas = direct cost. Indirect 7% dihitung otomatis dari direct. Baris merah = melebihi budget.</p></td></tr>`}
+    return h}).join('');
+  document.querySelectorAll('tr.wp').forEach(r=>r.onclick=()=>{openWP=openWP===r.dataset.wp?null:r.dataset.wp;renderDash()});
+}
+
+function initForm(){
+  formReady=true;
+  if(!['ADMIN','PENGINPUT'].includes(D.user.role)){$('#t-input').innerHTML='<p class="mut">Role VIEWER hanya dapat melihat data.</p>'}
+  else{
+    $('#f-date').value=new Date().toLocaleDateString('en-CA');$('#f-date').max=$('#f-date').value;
+    $('#f-wp').innerHTML=Object.keys(D.wps).map(w=>`<option value="${w}">${w} – ${esc(D.wps[w])}</option>`).join('');
+    $('#f-cur').innerHTML=D.cfg.currencies.map(c=>`<option>${c}</option>`).join('');$('#f-rate').value=D.lastRate||'';
+    $('#lim').textContent=`Maks ${D.cfg.maxFiles} file, @${D.cfg.maxMb} MB`;
+    $('#f-wp').onchange=()=>{fillTasks();fillLines()};$('#f-line').onchange=lineInfo;$('#f-task').onchange=calc;['f-cur','f-amt','f-rate'].forEach(i=>$('#'+i).oninput=calc);
+    $('#frm').onsubmit=submitTrx;fillTasks();fillLines();calc();
+  }
+  if(D.user.role!=='ADMIN')$('#nav-users').style.display='none';
+  $('#q-wp').innerHTML+=Object.keys(D.wps).map(w=>`<option>${w}</option>`).join('');
+  $('#q-task').innerHTML+=D.tasks.map(t=>`<option>${esc(t.code)}</option>`).join('');$('#q-wp').onchange=$('#q-st').onchange=$('#q-task').onchange=loadTrx;
+  if(D.user.role!=='ADMIN')$('#th-act').style.display='none';
+}
+const roleTxt=r=>r==='L'?' ★ Leader UNTAD':r==='M'?' ● Anggota UNTAD':' (UNTAD tidak terdaftar)';
+function fillTasks(){const w=$('#f-wp').value;$('#f-task').innerHTML=D.tasks.filter(t=>t.wp===w).map(t=>`<option value="${esc(t.code)}">${esc(t.code)} – ${esc(t.name)}${roleTxt(t.role)}</option>`).join('')}
+function fillLines(){const w=$('#f-wp').value;
+  $('#f-line').innerHTML=D.lines.filter(l=>l.wp===w).map(l=>`<option value="${esc(l.id)}">${esc(l.cat)} › ${esc(l.item)} (sisa ${fmt(l.balance)})</option>`).join('');lineInfo()}
+function lineInfo(){const l=D.lines.find(x=>x.id===$('#f-line').value);$('#unit-lbl').textContent=l?`Unit terpakai (${l.unit}, opsional)`:'Unit terpakai (opsional)';if(l&&/Equipment/.test(l.item)&&[...$('#f-task').options].some(o=>o.value==='T2.4'))$('#f-task').value='T2.4';calc()}
+function calc(){
+  const cur=$('#f-cur').value,a=+$('#f-amt').value,k=+$('#f-rate').value;let eur=0,ir=0;
+  if(a>0&&k>0){if(cur==='EUR'){eur=Math.round(a*100)/100;ir=Math.round(a*k)}else{ir=Math.round(a);eur=Math.round(a/k*100)/100}}
+  $('#f-eur').innerHTML=eur>0?`${fmt(eur)} &nbsp;|&nbsp; ${idr(ir)}`:'–';
+  const l=D.lines.find(x=>x.id===$('#f-line').value),w=D.summary.find(x=>x.wp===$('#f-wp').value),m=[];
+  if(eur>0&&l&&eur>l.balance+0.005)m.push('⚠ Melebihi sisa budget item ('+fmt(l.balance)+') – item akan ditandai merah.');
+  if(eur>0&&w&&eur>w.budget-w.approved-w.pending+0.005)m.push('⚠ Melebihi sisa budget '+w.wp+' – WP akan ditandai merah.');
+  const tk=D.tasks.find(x=>x.code===$('#f-task').value);
+  if(eur>0&&tk){if(tk.alloc!=null&&tk.approved+tk.pending+eur>tk.alloc+0.005)m.push('⚠ Melebihi alokasi '+tk.code+' – task akan ditandai merah.');if(!tk.role)m.push('ℹ UNTAD tidak terdaftar sebagai anggota '+tk.code+' (Annex 1 PMP).')}
+  $('#f-warn').innerHTML=m.join('<br>');
+}
+const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok({name:f.name,type:f.type,data:r.result.split(',')[1]});r.onerror=no;r.readAsDataURL(f)});
+
+async function submitTrx(ev){
+  ev.preventDefault();const files=[...$('#f-files').files],max=D.cfg.maxMb*1048576;
+  if(!files.length||files.length>D.cfg.maxFiles)return toast('Lampirkan 1–'+D.cfg.maxFiles+' file bukti.','bad');
+  if(files.some(f=>f.size>max))return toast('Ada file melebihi '+D.cfg.maxMb+' MB.','bad');
+  $('#btn').disabled=true;toast('Mengunggah bukti & menyimpan…','mut');
+  try{
+    const fl=await Promise.all(files.map(readFile));
+    const r=await api('submitTransaction',{date:$('#f-date').value,task:$('#f-task').value,lineId:$('#f-line').value,desc:$('#f-desc').value,vendor:$('#f-vendor').value,
+      doc:$('#f-doc').value,cur:$('#f-cur').value,amount:$('#f-amt').value,rate:$('#f-rate').value,units:$('#f-units').value,files:fl});
+    toast(`Tersimpan ${r.id} (${fmt(r.eur)} | ${idr(r.idr)}) – menunggu persetujuan.`+(r.warning?' ⚠ '+r.warning:''),r.warning?'bad':'ok');
+    $('#frm').reset();$('#f-date').value=new Date().toLocaleDateString('en-CA');fillTasks();fillLines();await load();$('#f-rate').value=D.lastRate||'';calc();
+  }catch(e){fail(e)}finally{$('#btn').disabled=false}
+}
+
+function ovFlag(t){const l=D.lines.find(x=>x.id===t.line),w=D.summary.find(x=>x.wp===t.wp),tk=D.tasks.find(x=>x.code===t.task);
+  return (l&&l.balance<-0.005?'<span class="flag">item lebih</span> ':'')+(w&&w.balanceTotal<-0.005?'<span class="flag">WP lebih</span> ':'')+(tk&&tk.alloc!=null&&tk.alloc-tk.approved-tk.pending<-0.005?'<span class="flag">task lebih</span>':'')}
+async function loadTrx(){
+  try{const rows=await api('listTransactions',{wp:$('#q-wp').value,status:$('#q-st').value,task:$('#q-task').value}),adm=D.user.role==='ADMIN';
+    $('#trxbody').innerHTML=rows.length?rows.map(t=>`<tr><td><b>${esc(t.id)}</b><br><span class="mut">${esc(t.date)}</span></td>
+      <td>${esc(t.wp)}${t.task?' · '+esc(t.task):''} ${ovFlag(t)}<br><span class="mut">${esc(t.item)}</span></td>
+      <td>${esc(t.desc)}<br><span class="mut">${esc(t.vendor)} · ${esc(t.doc)}<br>oleh ${esc(t.by)}</span>${t.note?`<br><span class="mut">Catatan: ${esc(t.note)}</span>`:''}</td>
+      <td class="n"><b>${fmt(t.eur)}</b><br><span class="mut">${idr(t.idr)}</span><br><span class="mut">kurs ${Number(t.rate).toLocaleString('id-ID')}</span></td>
+      <td>${t.links.map((l,i)=>`<a href="#" class="ev" data-u="${esc(l)}">Bukti ${i+1}</a>`).join('<br>')}</td>
+      <td><span class="badge ${t.status}">${esc(t.status)}</span>${t.revBy?`<br><span class="mut">${esc(t.revBy)}</span>`:''}</td>
+      ${adm?`<td>${t.status==='Diajukan'?`<input class="note" id="n-${t.id}" placeholder="Catatan"><br><button class="sm ok" onclick="review('${t.id}','Disetujui')">Setujui</button> <button class="sm no" onclick="review('${t.id}','Ditolak')">Tolak</button>`:''}</td>`:''}</tr>`).join('')
+      :'<tr><td colspan="7" class="mut">Belum ada transaksi.</td></tr>';
+  }catch(e){fail(e)}
+}
+async function review(id,dec){
+  try{await api('reviewTransaction',id,dec,($('#n-'+id)||{}).value||'');toast(id+' → '+dec,'ok');await load();loadTrx()}
+  catch(e){fail(e)}
+}
+if(ST.get()){TOKEN=ST.get();showApp();load()}else{$('#login').style.display='block';initGoogle()}
+async function onGoogle(r){try{const x=await run('loginGoogle',r.credential);TOKEN=x.token;ST.set(TOKEN);showApp();await load()}catch(e){toast(e.message||String(e),'bad')}}
+async function initGoogle(){
+  const note=m=>{$('#gnote').textContent=m};
+  if(IN_GAS)return note('Login Google hanya tersedia pada mode hosting (lihat PANDUAN bagian 2–3).');
+  try{const c=await run('publicConfig');if(!c.googleClientId)return note('Login Google belum dikonfigurasi (isi GOOGLE_CLIENT_ID di Code.gs).');
+    await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+    google.accounts.id.initialize({client_id:c.googleClientId,callback:onGoogle,auto_select:false,ux_mode:'popup'});
+    google.accounts.id.renderButton($('#gbtn'),{theme:'outline',size:'large',text:'signin_with',width:300});
+  }catch(e){note('Tidak dapat memuat Login Google. Periksa koneksi lalu muat ulang halaman.')}
+}
+</script></body></html>
