@@ -76,7 +76,7 @@ const fmt=n=>'€ '+Number(n||0).toLocaleString('id-ID',{minimumFractionDigits:2
 const idr=n=>'Rp '+Number(n||0).toLocaleString('id-ID',{maximumFractionDigits:0});
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 /* Isi dengan URL web app Apps Script (berakhiran /exec) bila file ini di-hosting di luar Apps Script. Kosongkan jika dibuka via Apps Script. */
-const API_URL='https://script.google.com/macros/s/AKfycbztrSHthWxhhaJ107uU0ifACLwviWziDnyF5reyLKLsafZbRrlS1Wq8aBVU8SZ_01nMRg/exec';
+const API_URL='';
 const IN_GAS=!!(window.google&&google.script&&google.script.run);
 async function http(fn,a){
   if(!API_URL)throw new Error('API_URL belum diisi di Index.html.');
@@ -114,18 +114,17 @@ function pctBar(a,p,b){const A=b?a/b*100:0,P=b?p/b*100:0,c=(A+P)>100?'bad':(A+P)
 
 const two=(e,i)=>`${fmt(e)}<br><span class="mut">${idr(i)}</span>`;
 function taskTable(wp){
-  const T=D.tasks.filter(t=>t.wp===wp),W=D.summary.find(x=>x.wp===wp),al=T.reduce((a,t)=>a+(t.alloc||0),0),any=T.some(t=>t.alloc!=null);
-  const rows=T.map(t=>{const bal=t.alloc==null?null:t.alloc-t.approved-t.pending,ov=bal!=null&&bal<-0.005;
-    return `<tr class="${ov?'over':''}"><td><b>${esc(t.code)}</b> ${ov?'<span class="flag">⚠ LEBIH</span>':''}<br><span class="mut">${esc(t.name)}</span></td><td>${t.role==='L'?'Leader':t.role==='M'?'Anggota':'<span class="mut">–</span>'}</td><td class="n">${t.alloc==null?'<span class="mut">belum diisi</span>':fmt(t.alloc)}</td><td class="n">${two(t.approved,t.approvedIdr)}</td><td class="n">${two(t.pending,t.pendingIdr)}</td><td class="n" style="${ov?'color:var(--bad);font-weight:700':''}">${bal==null?'–':fmt(bal)}</td><td>${t.alloc?pctBar(t.approved,t.pending,t.alloc):''}</td></tr>`}).join('');
-  const un=any&&W?W.budget-al:0;
-  return `<h4 style="margin:6px 0">Rincian per Task (direct cost)</h4><table style="min-width:680px"><thead><tr><th>Task</th><th>UNTAD</th><th class="n">Alokasi</th><th class="n">Realisasi</th><th class="n">Pending</th><th class="n">Sisa</th><th>%</th></tr></thead><tbody>${rows}</tbody></table>`+
-   (any&&W?`<p class="${un<-0.005?'warnline':'mut'}">Total alokasi task ${fmt(al)} dari budget direct ${wp} ${fmt(W.budget)} → ${un<-0.005?'⚠ melebihi budget WP '+fmt(-un):'belum dialokasikan '+fmt(un)}</p>`:'<p class="mut">Alokasi per task belum diisi (sheet "Task", kolom E). Tanpa alokasi, task hanya menampilkan realisasi.</p>')+'<h4 style="margin:10px 0 6px">Rincian per Item Budget</h4>';
+  const T=D.tasks.filter(t=>t.wp===wp),W=D.summary.find(x=>x.wp===wp),used=W?W.approved+W.pending:0;
+  const rows=T.map(t=>{const sh=used>0?(t.approved+t.pending)/used*100:0;
+    return `<tr><td><b>${esc(t.code)}</b><br><span class="mut">${esc(t.name)}</span></td><td>${t.role==='L'?'Leader':t.role==='M'?'Anggota':'<span class="mut">–</span>'}</td><td class="n">${two(t.approved,t.approvedIdr)}</td><td class="n">${two(t.pending,t.pendingIdr)}</td><td class="n">${sh.toFixed(1)}%</td></tr>`}).join('');
+  return `<h4 style="margin:6px 0">Pengeluaran per Task (direct cost)</h4><table style="min-width:620px"><thead><tr><th>Task</th><th>UNTAD</th><th class="n">Realisasi</th><th class="n">Pending</th><th class="n">Porsi dari WP</th></tr></thead><tbody>${rows}</tbody></table>`+
+   '<p class="mut">Task hanya menandai kegiatan tempat uang dipakai. Anggaran dikendalikan per item budget dan per WP; satu item boleh dipakai pada task mana pun dalam WP yang sama.</p><h4 style="margin:10px 0 6px">Rincian per Item Budget</h4>';
 }
 function renderDash(){
-  const S=D.summary,s=k=>S.reduce((a,w)=>a+(w[k]||0),0),over=S.filter(w=>w.balanceTotal<-0.005),tover=D.tasks.filter(t=>t.alloc!=null&&t.alloc-t.approved-t.pending<-0.005);
+  const S=D.summary,s=k=>S.reduce((a,w)=>a+(w[k]||0),0),over=S.filter(w=>w.balanceTotal<-0.005);
   const K=[['Total budget',fmt(s('totalBudget'))],['Realisasi (disetujui)',fmt(s('realizedTotal')),idr(s('realizedIdr'))],['Pending (diajukan)',fmt(s('pendingTotal')),idr(s('pendingIdr'))],['Sisa saldo',fmt(s('balanceTotal'))],['Kontribusi EU maks',fmt(s('euMax'))]];
   $('#kpis').innerHTML=K.map(k=>`<div class="card kpi"><span class="mut">${k[0]}</span><b>${k[1]}</b>${k[2]?`<span class="mut">${k[2]}</span>`:''}</div>`).join('')+
-    (over.length?`<div class="card kpi" style="border-color:var(--bad);background:#fdecec"><span class="warnline">⚠ WP melebihi budget</span><b style="color:var(--bad)">${over.map(w=>w.wp).join(', ')}</b></div>`:'')+(tover.length?`<div class="card kpi" style="border-color:var(--bad);background:#fdecec"><span class="warnline">⚠ Task melebihi alokasi</span><b style="color:var(--bad)">${tover.map(t=>t.code).join(', ')}</b></div>`:'');
+    (over.length?`<div class="card kpi" style="border-color:var(--bad);background:#fdecec"><span class="warnline">⚠ WP melebihi budget</span><b style="color:var(--bad)">${over.map(w=>w.wp).join(', ')}</b></div>`:'');
   const two=(e,i)=>`${fmt(e)}<br><span class="mut">${idr(i)}</span>`;
   $('#wpbody').innerHTML=S.map(w=>{const ov=w.balanceTotal<-0.005;
     let h=`<tr class="wp${ov?' over':''}" data-wp="${w.wp}"><td><b>${w.wp}</b> ${ov?'<span class="flag">⚠ KELEBIHAN</span>':''}<br><span class="mut">${esc(w.name)}</span></td><td class="n">${fmt(w.totalBudget)}</td><td class="n">${two(w.realizedTotal,w.realizedIdr)}</td><td class="n">${two(w.pendingTotal,w.pendingIdr)}</td><td class="n" style="${ov?'color:var(--bad);font-weight:700':''}">${fmt(w.balanceTotal)}</td><td>${pctBar(w.approved,w.pending,w.budget)}</td></tr>`;
@@ -165,7 +164,7 @@ function calc(){
   if(eur>0&&l&&eur>l.balance+0.005)m.push('⚠ Melebihi sisa budget item ('+fmt(l.balance)+') – item akan ditandai merah.');
   if(eur>0&&w&&eur>w.budget-w.approved-w.pending+0.005)m.push('⚠ Melebihi sisa budget '+w.wp+' – WP akan ditandai merah.');
   const tk=D.tasks.find(x=>x.code===$('#f-task').value);
-  if(eur>0&&tk){if(tk.alloc!=null&&tk.approved+tk.pending+eur>tk.alloc+0.005)m.push('⚠ Melebihi alokasi '+tk.code+' – task akan ditandai merah.');if(!tk.role)m.push('ℹ UNTAD tidak terdaftar sebagai anggota '+tk.code+' (Annex 1 PMP).')}
+  if(eur>0&&tk){if(!tk.role)m.push('ℹ UNTAD tidak terdaftar sebagai anggota '+tk.code+' (Annex 1 PMP).')}
   $('#f-warn').innerHTML=m.join('<br>');
 }
 const readFile=f=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok({name:f.name,type:f.type,data:r.result.split(',')[1]});r.onerror=no;r.readAsDataURL(f)});
@@ -184,8 +183,8 @@ async function submitTrx(ev){
   }catch(e){fail(e)}finally{$('#btn').disabled=false}
 }
 
-function ovFlag(t){const l=D.lines.find(x=>x.id===t.line),w=D.summary.find(x=>x.wp===t.wp),tk=D.tasks.find(x=>x.code===t.task);
-  return (l&&l.balance<-0.005?'<span class="flag">item lebih</span> ':'')+(w&&w.balanceTotal<-0.005?'<span class="flag">WP lebih</span> ':'')+(tk&&tk.alloc!=null&&tk.alloc-tk.approved-tk.pending<-0.005?'<span class="flag">task lebih</span>':'')}
+function ovFlag(t){const l=D.lines.find(x=>x.id===t.line),w=D.summary.find(x=>x.wp===t.wp);
+  return (l&&l.balance<-0.005?'<span class="flag">item lebih</span> ':'')+(w&&w.balanceTotal<-0.005?'<span class="flag">WP lebih</span> ':'')}
 async function loadTrx(){
   try{const rows=await api('listTransactions',{wp:$('#q-wp').value,status:$('#q-st').value,task:$('#q-task').value}),adm=D.user.role==='ADMIN';
     $('#trxbody').innerHTML=rows.length?rows.map(t=>`<tr><td><b>${esc(t.id)}</b><br><span class="mut">${esc(t.date)}</span></td>
